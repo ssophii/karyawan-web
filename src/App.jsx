@@ -76,7 +76,7 @@ export default function App() {
         }
     }
 
-        return (
+    return (
         <div style={{ maxWidth: 800, margin: "0 auto", padding: 16 }}>
             <h1>Data Karyawan</h1>
             {pesan && <p style={{ color: "red" }}>{pesan}</p>}
