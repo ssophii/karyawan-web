@@ -1,56 +1,79 @@
 import { useEffect, useState } from "react";
-import { karyawanApi } from "./api";
-import { divisiApi } from "./api";
+import { karyawanApi, divisiApi } from "./api";
 
 const initialState = {
-    kode:"",
-    nama:"",    
-    jabatan:"",
-    divisi_id:"",
+    kode: "",
+    nama: "",
+    jabatan: "",
+    divisi_id: "",
 };
 
 export default function App() {
-    const[items, setItems] = useState([]);
-    const[divisi, setDivisi] = useState([]);
-    const[form, setForm] = useState(initialState);
-    const[editId, setEditId] = useState(null);
-    const[errors, setErrors] = useState({});
-    const[loading, setLoading] = useState(true);
-    const[pesan, setPesan] = useState("");
-    
+    const [items, setItems] = useState([]);
+    const [divisi, setDivisi] = useState([]);
+    const [form, setForm] = useState(initialState);
+    const [editId, setEditId] = useState(null);
+    const [errors, setErrors] = useState({});
+    const [loading, setLoading] = useState(true);
+    const [pesan, setPesan] = useState("");
+    const [halaman, setHalaman] = useState(1);                            // nomor halaman (ANGKA)
+    const [meta, setMeta] = useState({ current_page: 1, last_page: 1 });  // info dari server
+    const [inputCari, setInputCari] = useState("");                       // yang sedang diketik
+    const [cari, setCari] = useState("");                                 // yang dipakai memanggil API
+
     async function fetchData() {
-        try{
+        try {
             setLoading(true);
-            const body = await karyawanApi.list();
+            const body = await karyawanApi.list({ page: halaman, cari });
             setItems(body.data);
+            setMeta(body.meta);
         } catch (error) {
             setPesan(error.message);
-        } finally{
+        } finally {
             setLoading(false);
         }
     }
-    // fetchData();
-    
 
+    // Divisi cukup diambil SEKALI
     useEffect(() => {
-        fetchData();
-        divisiApi.list().then((body) => setDivisi(body.data)).catch((error) => setPesan(error.message));
+        divisiApi.list()
+            .then((body) => setDivisi(body.data))
+            .catch((error) => setPesan(error.message));
     }, []);
 
-    const onChange = (error) => {
-        setForm({ ...form, [error.target.name]: error.target.value });
+    // Karyawan diambil ulang setiap halaman atau kata cari berubah
+    useEffect(() => {
+        fetchData();
+    }, [halaman, cari]);
+
+    function onCari(e) {
+        e.preventDefault();
+        setHalaman(1);              // pencarian selalu mulai dari halaman 1
+        setCari(inputCari);
     }
+
+    const onChange = (e) => {
+        setForm({ ...form, [e.target.name]: e.target.value });
+    };
 
     async function onSubmit(e) {
         e.preventDefault();
         setErrors({});
         setPesan("");
         try {
-            if (editId) { await karyawanApi.update(editId, form); }
-            else { await karyawanApi.create(form); }
+            const sedangEdit = editId !== null;
+            if (sedangEdit) {
+                await karyawanApi.update(editId, form);
+            } else {
+                await karyawanApi.create(form);
+            }
             setForm(initialState);
             setEditId(null);
-            await fetchData();
+            if (!sedangEdit && halaman !== 1) {
+                setHalaman(1);      // data baru ada di halaman 1; perubahan halaman memicu muat ulang
+            } else {
+                await fetchData();
+            }
         } catch (error) {
             if (error.status === 422) {
                 setErrors(error.errors);
@@ -62,15 +85,23 @@ export default function App() {
 
     function onEdit(item) {
         setEditId(item.id);
-        setForm({kode:item.kode, nama:item.nama, jabatan:item.jabatan, divisi_id:item.divisi?.id ?? ""});
+        setForm({
+            kode: item.kode,
+            nama: item.nama,
+            jabatan: item.jabatan,
+            divisi_id: item.divisi?.id ?? "",
+        });
     }
 
     async function onDelete(id) {
         if (!window.confirm("Apakah anda yakin?")) return;
-
         try {
             await karyawanApi.remove(id);
-            await fetchData();
+            if (items.length === 1 && halaman > 1) {
+                setHalaman(halaman - 1);    // item terakhir di halaman ini terhapus: mundur satu halaman
+            } else {
+                await fetchData();
+            }
         } catch (error) {
             setPesan(error.message);
         }
@@ -80,6 +111,15 @@ export default function App() {
         <div style={{ maxWidth: 800, margin: "0 auto", padding: 16 }}>
             <h1>Data Karyawan</h1>
             {pesan && <p style={{ color: "red" }}>{pesan}</p>}
+
+            <form onSubmit={onCari} style={{ marginBottom: 16 }}>
+                <input
+                    placeholder="Cari nama..."
+                    value={inputCari}
+                    onChange={(e) => setInputCari(e.target.value)}
+                />
+                <button type="submit">Cari</button>
+            </form>
 
             <form onSubmit={onSubmit} style={{ marginBottom: 16 }}>
                 {["kode", "nama", "jabatan"].map((field) => (
@@ -122,6 +162,16 @@ export default function App() {
                     </button>
                 )}
             </form>
+
+            <div style={{ marginBottom: 16 }}>
+                <button disabled={halaman <= 1} onClick={() => setHalaman(halaman - 1)}>
+                    Sebelumnya
+                </button>
+                <span> Halaman {meta.current_page} dari {meta.last_page} </span>
+                <button disabled={halaman >= meta.last_page} onClick={() => setHalaman(halaman + 1)}>
+                    Berikutnya
+                </button>
+            </div>
 
             {loading ? (
                 <p>Memuat...</p>
