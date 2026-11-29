@@ -1,12 +1,23 @@
-# React + Vite
+# Karyawan Web
+Antarmuka React untuk mengelola data karyawan dan divisi. Terhubung ke
+[karyawan-api](https://github.com/ssophii/karyawan-api) (Laravel REST API).
+## Fitur
+- Daftar karyawan dengan paginasi dan pencarian
+- Tambah, ubah, dan hapus karyawan
+- Pesan validasi per kolom dari server
+- Pilihan divisi dari API
+## Teknologi
+- React (Vite), JavaScript (fetch API)
+- Backend: karyawan-api (Laravel, MySQL)
+## Prasyarat
+- Node.js 20.19+ atau 22+
+- karyawan-api sudah berjalan di http://127.0.0.1:8000
+## Menjalankan
+ npm install
+ copy .env.example .env.local # Mac/Linux: cp .env.example .env.local
+ npm run dev # buka http://localhost:5173
+Isi `.env.local`:
+ VITE_API_URL=http://127.0.0.1:8000/api
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Sophina Shafa Salsabila - [@ssophii](https://github.com/ssophii)
