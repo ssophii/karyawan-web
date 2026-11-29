@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import { karyawanApi, divisiApi } from "./api";
+import FormKaryawan from "./components/FormKaryawan";
+import TabelKaryawan from "./components/TabelKaryawan";
+import Paginasi from "./components/Paginasi";
 
 const initialState = {
     kode: "",
@@ -16,10 +19,10 @@ export default function App() {
     const [errors, setErrors] = useState({});
     const [loading, setLoading] = useState(true);
     const [pesan, setPesan] = useState("");
-    const [halaman, setHalaman] = useState(1);                            // nomor halaman (ANGKA)
-    const [meta, setMeta] = useState({ current_page: 1, last_page: 1 });  // info dari server
-    const [inputCari, setInputCari] = useState("");                       // yang sedang diketik
-    const [cari, setCari] = useState("");                                 // yang dipakai memanggil API
+    const [halaman, setHalaman] = useState(1);
+    const [meta, setMeta] = useState({ current_page: 1, last_page: 1 });
+    const [inputCari, setInputCari] = useState("");
+    const [cari, setCari] = useState("");
 
     async function fetchData() {
         try {
@@ -34,27 +37,31 @@ export default function App() {
         }
     }
 
-    // Divisi cukup diambil SEKALI
     useEffect(() => {
         divisiApi.list()
             .then((body) => setDivisi(body.data))
             .catch((error) => setPesan(error.message));
     }, []);
 
-    // Karyawan diambil ulang setiap halaman atau kata cari berubah
     useEffect(() => {
         fetchData();
     }, [halaman, cari]);
 
     function onCari(e) {
         e.preventDefault();
-        setHalaman(1);              // pencarian selalu mulai dari halaman 1
+        setHalaman(1);
         setCari(inputCari);
     }
 
     const onChange = (e) => {
         setForm({ ...form, [e.target.name]: e.target.value });
     };
+
+    function onBatal() {
+        setEditId(null);
+        setForm(initialState);
+        setErrors({});
+    }
 
     async function onSubmit(e) {
         e.preventDefault();
@@ -70,7 +77,7 @@ export default function App() {
             setForm(initialState);
             setEditId(null);
             if (!sedangEdit && halaman !== 1) {
-                setHalaman(1);      // data baru ada di halaman 1; perubahan halaman memicu muat ulang
+                setHalaman(1);
             } else {
                 await fetchData();
             }
@@ -98,7 +105,7 @@ export default function App() {
         try {
             await karyawanApi.remove(id);
             if (items.length === 1 && halaman > 1) {
-                setHalaman(halaman - 1);    // item terakhir di halaman ini terhapus: mundur satu halaman
+                setHalaman(halaman - 1);
             } else {
                 await fetchData();
             }
@@ -112,6 +119,16 @@ export default function App() {
             <h1>Data Karyawan</h1>
             {pesan && <p style={{ color: "red" }}>{pesan}</p>}
 
+            <FormKaryawan
+                form={form}
+                errors={errors}
+                divisi={divisi}
+                editId={editId}
+                onChange={onChange}
+                onSubmit={onSubmit}
+                onBatal={onBatal}
+            />
+
             <form onSubmit={onCari} style={{ marginBottom: 16 }}>
                 <input
                     placeholder="Cari nama..."
@@ -121,91 +138,16 @@ export default function App() {
                 <button type="submit">Cari</button>
             </form>
 
-            <form onSubmit={onSubmit} style={{ marginBottom: 16 }}>
-                {["kode", "nama", "jabatan"].map((field) => (
-                    <div key={field} style={{ marginBottom: 6 }}>
-                        <input
-                            name={field}
-                            placeholder={field}
-                            value={form[field]}
-                            onChange={onChange}
-                        />
-                        {errors[field] && (
-                            <small style={{ color: "red" }}> {errors[field][0]}</small>
-                        )}
-                    </div>
-                ))}
-
-                <div style={{ marginBottom: 6 }}>
-                    <select name="divisi_id" value={form.divisi_id} onChange={onChange}>
-                        <option value="">-- tanpa divisi --</option>
-                        {divisi.map((d) => (
-                            <option key={d.id} value={d.id}>{d.nama}</option>
-                        ))}
-                    </select>
-                    {errors.divisi_id && (
-                        <small style={{ color: "red" }}> {errors.divisi_id[0]}</small>
-                    )}
-                </div>
-
-                <button type="submit">{editId ? "Simpan Perubahan" : "Tambah"}</button>
-                {editId && (
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setEditId(null);
-                            setForm(initialState);
-                            setErrors({});
-                        }}
-                    >
-                        Batal
-                    </button>
-                )}
-            </form>
-
-            <div style={{ marginBottom: 16 }}>
-                <button disabled={halaman <= 1} onClick={() => setHalaman(halaman - 1)}>
-                    Sebelumnya
-                </button>
-                <span> Halaman {meta.current_page} dari {meta.last_page} </span>
-                <button disabled={halaman >= meta.last_page} onClick={() => setHalaman(halaman + 1)}>
-                    Berikutnya
-                </button>
-            </div>
+            <Paginasi
+                halaman={halaman}
+                lastPage={meta.last_page}
+                onGanti={setHalaman}
+            />
 
             {loading ? (
                 <p>Memuat...</p>
             ) : (
-                <table
-                    border="1"
-                    cellPadding="8"
-                    cellSpacing="0"
-                    style={{ width: "100%", borderCollapse: "collapse" }}
-                >
-                    <thead>
-                        <tr>
-                            <th>Kode</th>
-                            <th>Nama</th>
-                            <th>Jabatan</th>
-                            <th>Divisi</th>
-                            <th>Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {items.map((item) => (
-                            <tr key={item.id}>
-                                <td>{item.kode}</td>
-                                <td>{item.nama}</td>
-                                <td>{item.jabatan}</td>
-                                <td>{item.divisi?.nama ?? "-"}</td>
-                                <td>
-                                    <button onClick={() => onEdit(item)}>Edit</button>
-                                    <button onClick={() => onDelete(item.id)}>Hapus</button>
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
+                <TabelKaryawan items={items} onEdit={onEdit} onDelete={onDelete} />
             )}
         </div>
     );
